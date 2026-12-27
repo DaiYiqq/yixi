@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>亿析</title>
+    <style>
+      :root { color: #1c1c1e; font-family: "PingFang SC", "Noto Sans SC", sans-serif; }
+      body { margin: 0; background: #fff; }
+      main { width: min(100%, 30rem); margin: 0 auto; padding: 1.35rem 1.1rem 2rem; box-sizing: border-box; }
+      h1 { margin: 0; font-size: 1.35rem; letter-spacing: 0.08em; }
+      h2 { margin: 1rem 0 0; font-size: 1rem; }
+      p, li { font-size: 0.92rem; line-height: 1.65; }
+      a { color: #0a84ff; }
+      .card { margin-top: 1rem; border: 1px solid #e6e6ea; border-radius: 1.15rem; padding: 1.1rem; }
+      .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 1rem; }
+      button, .btn { min-height: 3rem; border-radius: 999px; font: inherit; font-size: 1rem; }
+      button { border: 1px solid #e6e6ea; background: #f5f5f7; }
+      .yes { border: 0; background: #0a84ff; color: #fff; }
+      .hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>亿析</h1>
+      <p>公开视频 · 直链</p>
+      <section id="ask" class="card">
+        <p><b>开发者：戴亿（DaiYi）</b></p>
+        <p>Twitter（𝕏）：<a href="https://x.com/daiyi_520">@daiyi_520</a><br />Telegram：<a href="https://t.me/daiyi_520">@daiyi_520</a></p>
+        <h2>免责声明</h2>
+        <p>亿析只解析你主动粘贴的公开链接，不存储视频和音频，不提供会员破解或登录绕过。你需要自行确认有权保存这些内容。因使用本软件产生的后果，由使用者自行承担。</p>
+        <h2>使用条款</h2>
+        <ol>
+          <li>只用于你有权处理的公开内容。</li>
+          <li>不得用于绕过平台的访问控制。</li>
+          <li>点「同意」表示你已阅读并接受。</li>
+        </ol>
+        <div class="actions">
+          <button type="button" id="no">不同意</button>
+          <button type="button" class="yes" id="yes">同意</button>
+        </div>
+      </section>
+      <section id="left" class="card hidden">
+        <h2>已退出亿析</h2>
+        <p>你选择了不同意。本页不再继续。可以关掉这个标签页。</p>
+      </section>
+      <section id="app" class="card hidden">
+        <p>已同意。这是 GitHub Pages 上的项目页，只能放静态页面，不能在这里直接解析视频。</p>
+        <p>完整解析请克隆仓库后在自己的电脑运行：</p>
+        <p><code>npm install && npm run dev</code></p>
+        <p><a href="https://github.com/DaiYiqq/yixi">查看源码</a><br /><a href="https://github.com/DaiYiqq/yixi/releases">下载安卓 APK / 苹果 IPA</a><br /><a href="https://github.com/DaiYiqq/yixi#安卓安装">安卓安装和苹果自签名教程</a></p>
+      </section>
+    </main>
+    <script>
+      const key = "yixi-consent-v1";
+      const ask = document.querySelector("#ask");
+      const left = document.querySelector("#left");
+      const app = document.querySelector("#app");
+      function show(name) {
+        ask.classList.toggle("hidden", name !== "ask");
+        left.classList.toggle("hidden", name !== "left");
+        app.classList.toggle("hidden", name !== "app");
+      }
+      show(localStorage.getItem(key) === "yes" ? "app" : "ask");
+      document.querySelector("#yes").onclick = () => {
+        localStorage.setItem(key, "yes");
+        show("app");
+      };
+      document.querySelector("#no").onclick = () => {
+        localStorage.removeItem(key);
+        show("left");
+        window.close();
+      };
+    </script>
+  </body>
+</html>

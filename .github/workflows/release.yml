@@ -1,0 +1,92 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Sign and build
+        working-directory: android
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -keystore "$RUNNER_TEMP/yixi.keystore" -storepass yixi-release -keypass yixi-release -alias yixi -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=DaiYi, O=Yixi, C=CN"
+          keytool -exportcert -keystore "$RUNNER_TEMP/yixi.keystore" -storepass yixi-release -alias yixi -rfc > "$RUNNER_TEMP/yixi-android.cer"
+          export YIXI_KEYSTORE="$RUNNER_TEMP/yixi.keystore"
+          export YIXI_STORE_PASS=yixi-release
+          export YIXI_KEY_PASS=yixi-release
+          gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/yixi.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yixi-apk
+          path: |
+            ${{ runner.temp }}/yixi.apk
+            ${{ runner.temp }}/yixi-android.cer
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ runner.temp }}/yixi.apk
+
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive unsigned iOS app
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/Yixi.xcodeproj -scheme Yixi -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Yixi.xcarchive" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$RUNNER_TEMP/Yixi.xcarchive/Products/Applications/Yixi.app" "$RUNNER_TEMP/Payload/"
+          (cd "$RUNNER_TEMP" && zip -qry yixi.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yixi-ipa
+          path: ${{ runner.temp }}/yixi.ipa
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ runner.temp }}/yixi.ipa
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [apk, ipa]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: yixi-apk
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: yixi-ipa
+          path: dist
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/yixi.apk dist/yixi.ipa dist/yixi-android.cer \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "亿析 ${GITHUB_REF_NAME}" \
+            --notes "安卓安装包 yixi.apk 已用发布证书签名。苹果安装包 yixi.ipa 未做苹果签名，请用你自己的 Apple ID 自签，步骤见 README。两个文件都有 GitHub Artifact Attestation，可用 gh attestation verify 核对。"
