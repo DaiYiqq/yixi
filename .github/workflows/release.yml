@@ -20,12 +20,16 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
       - name: Install Android SDK
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
           set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
@@ -54,13 +58,16 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Archive unsigned iOS app
+      - name: Build unsigned iOS app
         run: |
           set -euo pipefail
-          xcodebuild -project ios/Yixi.xcodeproj -scheme Yixi -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Yixi.xcarchive" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          xcodebuild -project ios/Yixi.xcodeproj -scheme Yixi -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          APP=$(find "$HOME/Library/Developer/Xcode/DerivedData" -type d -path '*/Release-iphoneos/Yixi.app' | head -1)
+          test -n "$APP"
           mkdir -p "$RUNNER_TEMP/Payload"
-          cp -R "$RUNNER_TEMP/Yixi.xcarchive/Products/Applications/Yixi.app" "$RUNNER_TEMP/Payload/"
+          cp -R "$APP" "$RUNNER_TEMP/Payload/"
           (cd "$RUNNER_TEMP" && zip -qry yixi.ipa Payload)
+          test -s "$RUNNER_TEMP/yixi.ipa"
       - uses: actions/upload-artifact@v4
         with:
           name: yixi-ipa
